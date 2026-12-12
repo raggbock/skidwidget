@@ -1,0 +1,72 @@
+{
+  "serier": [
+    {
+      "sport": "langd",
+      "serie": "Världscupen",
+      "ort": "Ulricehamn",
+      "tv": [
+        {
+          "kanal": "SVT1",
+          "stream": "SVT Play"
+        }
+      ],
+      "kalla": "https://www.svt.se/sport/langdskidor/varldscupen-i-langdskidor-20262027"
+    },
+    {
+      "sport": "langd",
+      "serie": "Världscupen",
+      "tv": [
+        {
+          "kanal": "Viaplay Sport",
+          "stream": "Viaplay"
+        }
+      ],
+      "kalla": "https://www.langdskidor.se/guider/langdskidor-pa-tv/"
+    },
+    {
+      "sport": "langd",
+      "serie": "Tour de Ski",
+      "tv": [
+        {
+          "kanal": "Viaplay Sport",
+          "stream": "Viaplay"
+        }
+      ],
+      "kalla": "https://hurbra.se/varldscupen-langdskidor-2026-2027-schema/"
+    },
+    {
+      "sport": "langd",
+      "serie": "VM",
+      "tv": [
+        {
+          "kanal": "Viaplay",
+          "stream": "Viaplay"
+        }
+      ],
+      "kalla": "https://www.svt.se/nyheter/lokalt/dalarna/uppgifter-viaplay-sander-skid-vm-2027"
+    },
+    {
+      "sport": "skidskytte",
+      "serie": "Världscupen",
+      "tv": [
+        {
+          "kanal": "SVT1",
+          "stream": "SVT Play"
+        }
+      ],
+      "kalla": "https://www.skidskytte.se/folj-oss/varldscup--vm"
+    },
+    {
+      "sport": "skidskytte",
+      "serie": "VM",
+      "tv": [
+        {
+          "kanal": "SVT1",
+          "stream": "SVT Play"
+        }
+      ],
+      "kalla": "https://www.skidskytte.se/folj-oss/varldscup--vm"
+    }
+  ],
+  "lopp": []
+}

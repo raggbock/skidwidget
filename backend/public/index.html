@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skidwidget</title>
+<meta name="description" content="Kommande lopp i längdskidor och skidskytte: tid, svenskar och tv-kanal.">
+<meta name="theme-color" content="#0B5CAD">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skidwidget">
+<style>
+  :root {
+    --bg: #F4F5F7; --card: #FFFFFF; --text: #1C1C1E; --muted: #6B6B70;
+    --accent: #0B5CAD; --line: #E3E4E8; --warn: #B3261E;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0F0F11; --card: #1C1C1E; --text: #FFFFFF; --muted: #A1A1A6;
+            --accent: #7DB8FF; --line: #2C2C30; --warn: #F2B8B5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 22px; margin: 8px 0; }
+  #status { color: var(--muted); font-size: 13px; text-align: right; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .filters button { border: 1px solid var(--line); background: var(--card); color: var(--text);
+                    border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  h2 { font-size: 15px; color: var(--muted); margin: 20px 4px 8px; }
+  h2::first-letter { text-transform: uppercase; }
+  .race { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px;
+          display: grid; grid-template-columns: 52px 1fr; gap: 2px 12px; }
+  .time { font-weight: 600; font-variant-numeric: tabular-nums; grid-row: span 3; }
+  .time small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  .title { font-weight: 600; }
+  .meta, .sv { font-size: 14px; color: var(--muted); }
+  .sv b { color: var(--text); font-weight: 500; }
+  .live .time { color: var(--accent); }
+  .res { grid-column: 2; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; }
+  .res .badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+  .res .badge.on { color: #fff; background: #D0312D; border-radius: 4px; padding: 1px 5px; }
+  .res ol { list-style: none; margin: 4px 0 0; padding: 0; }
+  .res li { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
+  .res li .p { width: 22px; text-align: right; color: var(--muted); }
+  .res li .n { flex: 1; }
+  .res li .t { color: var(--muted); }
+  .res li.swe .n { font-weight: 600; }
+  .res a { color: var(--accent); }
+  .om { margin-top: 8px; }
+  .om > b, .om > summary { font-size: 13px; }
+  .om summary { cursor: pointer; color: var(--muted); }
+  .heat { margin-top: 4px; }
+  .heat .hh { font-size: 12px; color: var(--muted); }
+  .res li .v { color: #2E8B57; }
+  .tabs { display: flex; gap: 4px; margin: 4px 0 8px; background: var(--card); border-radius: 10px; padding: 3px; }
+  .tabs button { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px;
+                 padding: 6px 0; border-radius: 8px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--bg); color: var(--text); font-weight: 600; }
+  .up { color: #2E8B57; font-weight: 600; }
+  .down { color: #D0312D; font-weight: 600; }
+  .vc { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .cup { background: var(--card); border-radius: 12px; padding: 8px 14px; margin-bottom: 8px; }
+  .cup ol { list-style: none; margin: 0; padding: 0; }
+  .cup li { display: flex; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .cup li .p { width: 26px; text-align: right; color: var(--muted); }
+  .cup li .n { flex: 1; }
+  .cup li .pt { color: var(--muted); }
+  .cup li .d { width: 34px; text-align: right; }
+  .cup li.swe .n { font-weight: 600; }
+  .cup li.gap { color: var(--muted); justify-content: center; padding: 0; }
+  .note { font-size: 12px; color: var(--muted); margin: 4px 4px 12px; }
+  .filters .actions { margin-left: auto; display: flex; gap: 8px; }
+  #hint { font-size: 13px; color: var(--muted); margin: 4px 4px 0; }
+  .weeknav { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }
+  .weeknav .label { flex: 1; text-align: center; }
+  .weeknav .label b { display: block; font-size: 17px; }
+  .weeknav .label span { font-size: 13px; color: var(--muted); }
+  .weeknav button { border: 1px solid var(--line); background: var(--card); color: var(--text);
+                    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .weeknav[hidden] { display: none; }
+  .weeknav button[hidden] { display: inline-block; visibility: hidden; }
+  .empty, .err { text-align: center; color: var(--muted); padding: 32px 0; }
+  .err { color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>⛷️ Skidwidget</h1>
+    <div id="status">Laddar…</div>
+  </header>
+  <div class="filters" role="group" aria-label="Filtrera sport">
+    <button data-f="alla" aria-pressed="true">Alla</button>
+    <button data-f="langd" aria-pressed="false">Längd</button>
+    <button data-f="skidskytte" aria-pressed="false">Skidskytte</button>
+    <span class="actions">
+      <button id="install" hidden>📲 Installera</button>
+      <button id="bell" hidden aria-pressed="false">🔔 Notiser</button>
+    </span>
+  </div>
+  <div id="hint" hidden></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-view="lopp" aria-selected="true">Lopp</button>
+    <button role="tab" data-view="vc" aria-selected="false">🏆 Världscupen</button>
+  </div>
+  <nav class="weeknav" aria-label="Tävlingshelger">
+    <button id="prev" hidden>‹ Tillbaka</button>
+    <div class="label" id="weeklabel" aria-live="polite"></div>
+    <button id="next" hidden>Nästa tävlingar ›</button>
+  </nav>
+  <div id="list"></div>
+</main>
+<script>
+const API = "/api/races";
+const CACHE_KEY = "skidwidget-payload";
+const ZONE = "Europe/Stockholm";
+const LIVE_MS = 3 * 60 * 60 * 1000;   // visa lopp som startat inom 3 h (och resten av dagen)
+const POLL_MS = 20 * 1000;
+const live = new Map();               // lopp-id → senaste liveresultat
+const STALE_MS = 6 * 60 * 60 * 1000;
+
+const fmt = (o) => new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, ...o });
+const hhmm = fmt({ hour: "2-digit", minute: "2-digit", hour12: false });
+const dayKey = fmt({ year: "numeric", month: "2-digit", day: "2-digit" });
+const dayLabel = fmt({ weekday: "long", day: "numeric", month: "long" });
+const stamp = fmt({ weekday: "short", hour: "2-digit", minute: "2-digit" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let week = 0; // 0 = aktuell/närmaste tävlingshelg
+let view = "lopp"; // lopp | vc
+let payload = null, filter = localStorage.getItem("skidwidget-filter") || "alla";
+
+function tvText(r) {
+  if (!r.tv || !r.tv.length) return "Okänd kanal";
+  const t = r.tv.map((x) => [x.kanal, x.stream].filter(Boolean).join(" · ")).join(" / ");
+  return r.tvSakerhet === "trolig" ? t + " (trolig)" : t;
+}
+
+function svText(r) {
+  if (!r.startlistaKlar) return "Startlista ej klar";
+  if (!r.svenskar.length) return "Inga svenskar";
+  return "🇸🇪 " + r.svenskar.map((a) => `<b>${esc(a.namn)}</b>${heatText(a) || (a.startnr ? ` (${a.startnr})` : "")}`).join(", ");
+}
+
+// Sprintfinal: kvartsfinalheat och ungefärlig start, t.ex. " (heat 3 ca 17:11)".
+function heatText(a) {
+  if (!a.heat) return "";
+  return ` (heat ${a.heat}${a.heatTid ? " ca " + hhmm.format(new Date(a.heatTid)) : ""})`;
+}
+
+function render() {
+  document.querySelectorAll(".filters button[data-f]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.f === filter)));
+  document.querySelectorAll(".tabs button").forEach((b) =>
+    b.setAttribute("aria-selected", String(b.dataset.view === view)));
+  document.querySelector(".weeknav").hidden = view !== "lopp";
+  const list = document.getElementById("list");
+  if (!payload) return;
+  if (view === "vc") { list.innerHTML = standingsHtml(); return; }
+  const now = Date.now();
+  const today = dayKey.format(new Date(now));
+  const races = payload.races
+    .filter((r) => Date.parse(r.start) > now - LIVE_MS || dayKey.format(new Date(r.start)) === today)
+    .filter((r) => filter === "alla" || r.sport === filter);
+  const weeks = groupByWeek(races);
+  week = Math.min(week, Math.max(weeks.length - 1, 0));
+  renderWeekNav(weeks);
+  if (!races.length) { list.innerHTML = '<div class="empty">Inga kommande lopp.</div>'; return; }
+  let html = "", last = "";
+  for (const r of weeks[week]) {
+    const d = new Date(r.start), k = dayKey.format(d);
+    if (k !== last) { html += `<h2>${esc(dayLabel.format(d))}</h2>`; last = k; }
+    const started = Date.parse(r.start) <= now;
+    const res = live.get(r.id);
+    const isLive = started && (!res || res.status !== "klart");
+    const sport = r.sport === "langd" ? "Längd" : "Skidskytte";
+    html += `<article class="race${isLive ? " live" : ""}">
+      <div class="time">${r.startTidKand ? hhmm.format(d) : "–"}${isLive ? "<small>pågår</small>" : ""}</div>
+      <div class="title">${esc(r.gren)} · ${esc(r.klass)}</div>
+      <div class="meta">${sport} · ${esc(r.ort)} · 📺 ${esc(tvText(r))}</div>
+      <div class="sv">${svText(r)}</div>
+      ${live.has(r.id) ? resultHtml(live.get(r.id), cupFor(r)) : ""}
+    </article>`;
+  }
+  list.innerHTML = html;
+}
+
+/** Måndag (Stockholm) för loppets vecka, som "yyyy-mm-dd". */
+function weekKey(r) {
+  const [y, m, d] = dayKey.format(new Date(r.start)).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+  return t.toISOString().slice(0, 10);
+}
+
+/** Lopp grupperade per kalendervecka = en tävlingshelg (även tisdag–onsdag-lopp hamnar i sin vecka). */
+function groupByWeek(races) {
+  const out = [];
+  let lastKey = null;
+  for (const r of races) {
+    const k = weekKey(r);
+    if (k !== lastKey) { out.push([]); lastKey = k; }
+    out[out.length - 1].push(r);
+  }
+  return out;
+}
+
+const dayNum = fmt({ day: "numeric" });
+const monthShort = fmt({ month: "short" });
+
+function weekLabel(group) {
+  const a = new Date(group[0].start), b = new Date(group[group.length - 1].start);
+  const sameMonth = monthShort.format(a) === monthShort.format(b);
+  const range = dayKey.format(a) === dayKey.format(b) ? `${dayNum.format(a)} ${monthShort.format(a)}`
+    : sameMonth ? `${dayNum.format(a)}–${dayNum.format(b)} ${monthShort.format(b)}`
+    : `${dayNum.format(a)} ${monthShort.format(a)}–${dayNum.format(b)} ${monthShort.format(b)}`;
+  const orter = [...new Set(group.map((r) => r.ort))].join(", ");
+  return { range: range.replace(/\./g, ""), orter };
+}
+
+function renderWeekNav(weeks) {
+  const label = document.getElementById("weeklabel");
+  document.getElementById("prev").hidden = week === 0;
+  document.getElementById("next").hidden = week >= weeks.length - 1;
+  if (!weeks.length) { label.innerHTML = ""; return; }
+  const { range, orter } = weekLabel(weeks[week]);
+  const thisWeek = weekKey({ start: new Date().toISOString() });
+  const when = week !== 0 ? "" : weekKey(weeks[0][0]) === thisWeek ? "Nu" : "Nästa";
+  label.innerHTML = `<b>${when ? esc(when) + ": " : ""}${esc(range)}</b><span>${esc(orter)}</span>`;
+}
+
+function rowHtml(x, vc) {
+  const extra = [x.efter || x.tid, x.skytte && `(${x.skytte})`].filter(Boolean).join(" ");
+  const s = x.nation === "SWE" && vc && vc.get(x.namn);
+  const cup = s ? ` <span class="vc">VC ${s.plac}${s.andring ? " " + diffHtml(s.andring) : ""}</span>` : "";
+  return `<li class="${x.nation === "SWE" ? "swe" : ""}"><span class="p">${x.plac ?? "–"}</span>` +
+    `<span class="n">${x.nation === "SWE" ? "🇸🇪 " : ""}${esc(x.namn)}${cup}</span><span class="t">${esc(extra)}</span></li>`;
+}
+
+const diffHtml = (d) => d > 0 ? `<span class="up">+${d}</span>` : d < 0 ? `<span class="down">−${-d}</span>` : "";
+
+/**
+ * Världscupställningen för loppets sport och klass, men bara om ställningen ändrades efter
+ * loppets start och loppet är det senaste av sitt slag före ändringen – då är det det här
+ * loppet som flyttade svenskarna.
+ */
+function cupFor(r) {
+  const cup = (payload.stallning || []).find((c) => c.sport === r.sport && c.klass === r.klass);
+  if (!cup || !cup.andrad || Date.parse(cup.andrad) < Date.parse(r.start)) return null;
+  const later = payload.races.some((o) => o.sport === r.sport && o.klass === r.klass &&
+    Date.parse(o.start) > Date.parse(r.start) && Date.parse(o.start) < Date.parse(cup.andrad));
+  return later ? null : new Map(cup.rader.map((s) => [s.namn, s]));
+}
+
+function standingsHtml() {
+  const cups = (payload.stallning || []).filter((c) => filter === "alla" || c.sport === filter);
+  if (!cups.length) return '<div class="empty">Ingen ställning ännu.</div>';
+  return cups.map((c) => {
+    let prev = 0;
+    const rows = c.rader.map((s) => {
+      const gap = s.plac > prev + 1 && prev >= 10 ? '<li class="gap">⋯</li>' : "";
+      prev = s.plac;
+      return gap + `<li class="${s.nation === "SWE" ? "swe" : ""}"><span class="p">${s.plac}</span>` +
+        `<span class="n">${s.nation === "SWE" ? "🇸🇪 " : ""}${esc(s.namn)} <small class="vc">${esc(s.nation)}</small></span>` +
+        `<span class="pt">${s.poang} p</span><span class="d">${diffHtml(s.andring || 0)}</span></li>`;
+    }).join("");
+    const sport = c.sport === "langd" ? "Längd" : "Skidskytte";
+    return `<h2>${sport} · ${esc(c.klass)}</h2><div class="cup"><ol>${rows}</ol></div>`;
+  }).join("") + '<p class="note">Totalställningen. +/− är placeringar upp eller ner efter senaste loppet.</p>';
+}
+
+function heatRowHtml(x) {
+  const v = x.vidare ? ' <span class="v" title="Vidare">✓</span>' : "";
+  return `<li class="${x.nation === "SWE" ? "swe" : ""}"><span class="p">${x.plac ?? "–"}</span>` +
+    `<span class="n">${x.nation === "SWE" ? "🇸🇪 " : ""}${esc(x.namn)} <small>${esc(x.nation)}</small></span>` +
+    `<span class="t">${esc(x.tid ?? "")}${v}</span></li>`;
+}
+
+/** Sprintfinal: senaste omgången öppen under loppet, tidigare (och allt när det är klart) ihopfällda. */
+function omgangarHtml(om, klart) {
+  return [...om].reverse().map((o, i) => {
+    const title = esc(o.namn) + (o.pagar ? ' <span class="badge on">PÅGÅR</span>' : "");
+    const body = o.heat.map((h) =>
+      `<div class="heat">${o.heat.length > 1 ? `<div class="hh">Heat ${h.nr}</div>` : ""}<ol>${h.akare.map(heatRowHtml).join("")}</ol></div>`).join("");
+    return i === 0 && !klart ? `<div class="om"><b>${title}</b>${body}</div>`
+      : `<details class="om"><summary>${title}</summary>${body}</details>`;
+  }).join("");
+}
+
+function resultHtml(res, vc) {
+  if (res.status === "vantar") return "";
+  const badge = res.status === "live" ? '<span class="badge on">LIVE</span>' : '<span class="badge">RESULTAT</span>';
+  const rows = [...res.topp, ...res.svenskar.filter((s) => !res.topp.some((t) => t.namn === s.namn))];
+  const link = res.liveUrl && res.status === "live" ? ` <a href="${esc(res.liveUrl)}" target="_blank" rel="noopener">Följ live hos FIS →</a>` : "";
+  if (res.omgangar && res.omgangar.length) {
+    const top = res.status === "klart" && rows.length ? `<ol>${rows.map((x) => rowHtml(x, vc)).join("")}</ol>` : "";
+    return `<div class="res">${badge}${link}${top}${omgangarHtml(res.omgangar, res.status === "klart")}</div>`;
+  }
+  if (!rows.length) return `<div class="res">${badge}${link || " Inga mellantider än"}</div>`;
+  return `<div class="res">${badge}${link}<ol>${rows.map((x) => rowHtml(x, vc)).join("")}</ol></div>`;
+}
+
+/** Hämtar liveresultat för startade lopp; klara lopp hämtas bara en gång. */
+async function loadLive() {
+  if (!payload || document.hidden) return;
+  const now = Date.now(), today = dayKey.format(new Date(now));
+  const due = payload.races.filter((r) => Date.parse(r.start) <= now &&
+    (Date.parse(r.start) > now - LIVE_MS || dayKey.format(new Date(r.start)) === today) &&
+    live.get(r.id)?.status !== "klart");
+  await Promise.all(due.map(async (r) => {
+    try {
+      const res = await fetch(`/api/live?id=${encodeURIComponent(r.id)}`);
+      if (res.ok) live.set(r.id, await res.json());
+    } catch { /* behåll senaste */ }
+  }));
+  if (due.length) render();
+}
+
+function setStatus(extra) {
+  const s = document.getElementById("status");
+  if (!payload || !payload.uppdaterad) { s.textContent = extra || ""; return; }
+  const old = Date.now() - Date.parse(payload.uppdaterad) > STALE_MS;
+  const errs = Object.keys(payload.fel || {});
+  s.textContent = `Uppdaterad ${stamp.format(new Date(payload.uppdaterad))}` +
+    (old ? " (gammal)" : "") + (errs.length ? ` · fel: ${errs.join(", ")}` : "") + (extra ? ` · ${extra}` : "");
+}
+
+async function load() {
+  try {
+    const res = await fetch(API, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    payload = await res.json();
+    localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+    setStatus();
+  } catch {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) { payload = JSON.parse(cached); setStatus("offline"); }
+    else { document.getElementById("list").innerHTML = '<div class="err">Kunde inte hämta loppen.</div>'; setStatus(""); }
+  }
+  render();
+  loadLive();
+  loadFresh();
+}
+
+/** Färsk data i bakgrunden (servern hämtar från FIS/IBU om det gått några minuter). */
+async function loadFresh() {
+  try {
+    const res = await fetch("/api/fresh");
+    if (!res.ok) return;
+    const p = await res.json();
+    if (!p.uppdaterad || (payload && payload.uppdaterad && Date.parse(p.uppdaterad) <= Date.parse(payload.uppdaterad))) return;
+    payload = p;
+    localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+    setStatus();
+    render();
+  } catch { /* behåll det vi har */ }
+}
+
+document.querySelector(".filters").addEventListener("click", (e) => {
+  const f = e.target.dataset && e.target.dataset.f;
+  if (!f) return;
+  filter = f; week = 0; localStorage.setItem("skidwidget-filter", f); render();
+});
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const v = e.target.dataset && e.target.dataset.view;
+  if (!v) return;
+  view = v; render(); scrollTo(0, 0);
+});
+document.getElementById("prev").addEventListener("click", () => { week = Math.max(0, week - 1); render(); scrollTo(0, 0); });
+document.getElementById("next").addEventListener("click", () => { week++; render(); scrollTo(0, 0); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+
+const cached = localStorage.getItem(CACHE_KEY);
+if (cached) { payload = JSON.parse(cached); render(); }
+load();
+setInterval(loadLive, POLL_MS);
+
+// ---------- Installera (Android/Chrome; iPhone har inget sådant API) ----------
+const installBtn = document.getElementById("install");
+let installEvent = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; installBtn.hidden = false; });
+addEventListener("appinstalled", () => { installEvent = null; installBtn.hidden = true; });
+installBtn.addEventListener("click", async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  installBtn.hidden = true;
+});
+
+// ---------- Notiser ----------
+const bell = document.getElementById("bell"), hint = document.getElementById("hint");
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function showHint(text) { hint.textContent = text; hint.hidden = !text; }
+
+function b64ToBytes(b64) {
+  const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+async function currentSub() {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+async function setBell() {
+  const on = !!(await currentSub()) && Notification.permission === "granted";
+  bell.setAttribute("aria-pressed", String(on));
+  bell.textContent = on ? "🔔 Notiser på" : "🔕 Notiser";
+}
+
+async function toggleNotifications() {
+  bell.disabled = true;
+  try {
+    const existing = await currentSub();
+    if (existing) {
+      await fetch("/api/push", { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
+      await existing.unsubscribe();
+      showHint("");
+    } else {
+      if (await Notification.requestPermission() !== "granted") { showHint("Notiser är blockerade i inställningarna."); return; }
+      const { publicKey } = await (await fetch("/api/push")).json();
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      const res = await fetch("/api/push", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+      if (!res.ok) { await sub.unsubscribe(); throw new Error(res.status); }
+      showHint("Du får en notis när ett lopp med svenskar snart börjar och när resultatet är klart.");
+    }
+  } catch {
+    showHint("Det gick inte att ändra notiserna. Försök igen.");
+  } finally {
+    bell.disabled = false;
+    setBell();
+  }
+}
+
+if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+  bell.hidden = false;
+  bell.addEventListener("click", toggleNotifications);
+  navigator.serviceWorker.ready.then(setBell);
+} else if (isIos && !standalone) {
+  showHint("Vill du ha notiser? Tryck på Dela → Lägg till på hemskärmen och öppna appen därifrån.");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+</script>
+</body>
+</html>

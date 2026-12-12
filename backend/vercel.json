@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/refresh.ts": {
+      "maxDuration": 300
+    },
+    "api/fresh.ts": {
+      "maxDuration": 60
+    },
+    "api/scheduled-refresh.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "api/notify.ts": {
+      "maxDuration": 120,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "refresh": {
+      "schedule": "7 * * * *",
+      "function": "api/scheduled-refresh"
+    },
+    "notify": {
+      "schedule": "*/15 * * * *",
+      "function": "api/notify"
+    }
+  }
+}

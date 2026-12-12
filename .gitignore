@@ -1,0 +1,10 @@
+node_modules/
+.vercel/
+.env*
+.superpowers/
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+.playwright-mcp/

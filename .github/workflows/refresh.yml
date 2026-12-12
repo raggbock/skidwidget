@@ -1,0 +1,29 @@
+name: Uppdatera loppdata
+
+# Var 5:e minut (GitHubs tätaste schema; körningar kan bli några minuter sena). Uppdaterar loppen och
+# skickar notiser via /api/refresh. Vercel Schedules (backend/vercel.json) kör en gång i timmen som reserv.
+# Körs bara när repot är publikt – i ett privat repo skulle det äta upp gratisminuterna.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Anropa /api/refresh
+        run: |
+          # 502 = en källa (FIS/IBU) svarade inte; det löser sig nästa körning, så det får inte bli
+          # ett mejl om misslyckad körning var 5:e minut. Fel token eller trasig server ska däremot synas.
+          code=$(curl -sS --max-time 120 -o out.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ secrets.REFRESH_TOKEN }}" \
+            "${{ secrets.REFRESH_URL }}") || code=000
+          cat out.json 2>/dev/null; echo " → HTTP $code"
+          [ "$code" = 200 ] || [ "$code" = 502 ]
