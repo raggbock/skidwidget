@@ -3,6 +3,7 @@ import type { Race, RacesPayload } from "./model.js";
 import { parseFisLive, parseIbuLive, type LiveResult } from "./live.js";
 import { freshResultsUrl, resultsUrl } from "./ibu/api.js";
 import { parseSprintLive, sprintDataUrl } from "./fis/sprintlive.js";
+import { parseFisSplits } from "./fis/splits.js";
 import { addSub, isValidSubscription, removeSub, type Subscription } from "./push.js";
 
 export interface Deps {
@@ -112,13 +113,27 @@ export async function liveFor(
   if (race.sport !== "skidskytte") {
     const started = Date.parse(race.start) <= now;
     const res = parseFisLive(await fetch(race.kalla), started);
-    return started && /sprint final/.test(race.gren) ? withHeats(res, fetch) : res;
+    if (!started) return res;
+    if (/sprint final/.test(race.gren)) return withHeats(res, fetch);
+    return res.status === "klart" ? res : withSplits(res, fetch);
   }
   const raceId = race.id.replace(/^ibu-/, "");
   if (fetchFresh) {
     try { return parseIbuLive(await fetchFresh(freshResultsUrl(raceId))); } catch { /* fall tillbaka på bw */ }
   }
   return parseIbuLive(await fetch(resultsUrl(raceId)));
+}
+
+/** Pågående längdlopp: läget vid senaste mellantiden ur FIS livetiming. Misslyckas det visas resten ändå. */
+async function withSplits(res: LiveResult, fetch: (url: string) => Promise<string>): Promise<LiveResult> {
+  const url = res.liveUrl && sprintDataUrl(res.liveUrl);
+  if (!url) return res;
+  try {
+    const mellantid = parseFisSplits(await fetch(url));
+    return mellantid ? { ...res, status: "live", mellantid } : res;
+  } catch {
+    return res;
+  }
 }
 
 /** Sprintfinal: lägg till alla heat ur FIS livetiming. Misslyckas det visas resten ändå. */

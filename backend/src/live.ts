@@ -2,6 +2,7 @@
 import * as cheerio from "cheerio";
 import { formatName } from "./fis/startlist.js";
 import type { Omgang } from "./fis/sprintlive.js";
+import type { Mellantid } from "./fis/splits.js";
 
 export interface LiveRow {
   plac: number | null;
@@ -21,6 +22,8 @@ export interface LiveResult {
   liveUrl: string | null;
   /** Sprintfinal: varje omgång och heat ur FIS livetiming. */
   omgangar?: Omgang[];
+  /** Övriga längdlopp under loppet: läget vid senaste mellantiden ur FIS livetiming. */
+  mellantid?: Mellantid;
 }
 
 const TOP = 3;

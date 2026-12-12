@@ -99,7 +99,7 @@ function slots(run: Obj, entry: (v: Obj) => Omit<Slot, "heat">): Slot[] {
     .filter((s) => s.heat > 0 && s.bib > 0);
 }
 
-function fmtTime(ms: number): string {
+export function fmtTime(ms: number): string {
   const s = Math.round(ms / 100) / 10;
   const m = Math.floor(s / 60);
   const rest = (s - m * 60).toFixed(1);

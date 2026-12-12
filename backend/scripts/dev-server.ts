@@ -44,6 +44,8 @@ payload.races.push(
     { namn: "Marcus Grate", startnr: 30, heat: 1, heatTid: new Date(Date.now() + 30 * 60_000).toISOString() },
   ]),
 );
+// Distanslopp som pågår: mellantider ur sparad FIS livetiming.
+payload.races.push({ ...sprint("fis-52101", "Herrar", -15, [{ namn: "Leo Johansson", startnr: 9 }]), gren: "20 km masstart fri stil" });
 payload.races = sortRaces(payload.races);
 // Världscupen: sparade ställningar, med påhittade förflyttningar för att se +/−.
 const cupPages: Record<string, string> = {};
@@ -65,6 +67,8 @@ const livePages: Record<string, string> = {
   ...pages, [raceUrl("52084")]: fx("fis-race-52084-result.html"),
   [raceUrl("52104")]: '<a href="https://live.fis-ski.com/cc-0018/results-pda.htm">Live</a>',
   "https://live.fis-ski.com/cc-0018/main.xml": fx("fis-live-sprint-final-damer.xml"),
+  [raceUrl("52101")]: '<a href="https://live.fis-ski.com/cc-0014/results-pda.htm">Live</a>',
+  "https://live.fis-ski.com/cc-0014/main.xml": fx("fis-live-mass-start-finished.xml"),
 };
 
 createServer(async (req, res) => {

@@ -58,7 +58,8 @@
   .om > b, .om > summary { font-size: 13px; }
   .om summary { cursor: pointer; color: var(--muted); }
   .heat { margin-top: 4px; }
-  .heat .hh { font-size: 12px; color: var(--muted); }
+  .heat .hh, .res > .hh { font-size: 12px; color: var(--muted); }
+  .res > .hh { margin-top: 4px; }
   .res li .v { color: #2E8B57; }
   .tabs { display: flex; gap: 4px; margin: 4px 0 8px; background: var(--card); border-radius: 10px; padding: 3px; }
   .tabs button { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px;
@@ -295,6 +296,16 @@ function omgangarHtml(om, klart) {
   }).join("");
 }
 
+/** Pågående längdlopp: topp 3 vid senaste mellantiden, svenskarna vid sin senaste punkt. */
+function mellantidHtml(m) {
+  const row = (x) => `<li class="${x.nation === "SWE" ? "swe" : ""}"><span class="p">${x.plac ?? "–"}</span>` +
+    `<span class="n">${x.nation === "SWE" ? "🇸🇪 " : ""}${esc(x.namn)}` +
+    `${x.punkt && x.punkt !== m.punkt ? ` <small>vid ${esc(x.punkt)}</small>` : ""}</span>` +
+    `<span class="t">${esc(x.tid ?? "ej passerat")}</span></li>`;
+  const sv = m.svenskar.filter((s) => !m.topp.some((t) => t.namn === s.namn && s.punkt === m.punkt));
+  return `<div class="hh">Vid ${esc(m.punkt)}</div><ol>${[...m.topp, ...sv].map(row).join("")}</ol>`;
+}
+
 function resultHtml(res, vc) {
   if (res.status === "vantar") return "";
   const badge = res.status === "live" ? '<span class="badge on">LIVE</span>' : '<span class="badge">RESULTAT</span>';
@@ -304,6 +315,7 @@ function resultHtml(res, vc) {
     const top = res.status === "klart" && rows.length ? `<ol>${rows.map((x) => rowHtml(x, vc)).join("")}</ol>` : "";
     return `<div class="res">${badge}${link}${top}${omgangarHtml(res.omgangar, res.status === "klart")}</div>`;
   }
+  if (res.mellantid) return `<div class="res">${badge}${link}${mellantidHtml(res.mellantid)}</div>`;
   if (!rows.length) return `<div class="res">${badge}${link || " Inga mellantider än"}</div>`;
   return `<div class="res">${badge}${link}<ol>${rows.map((x) => rowHtml(x, vc)).join("")}</ol></div>`;
 }
@@ -382,6 +394,8 @@ const cached = localStorage.getItem(CACHE_KEY);
 if (cached) { payload = JSON.parse(cached); render(); }
 load();
 setInterval(loadLive, POLL_MS);
+// Lopplistan (startlistor, heat, starttider) hämtas om var 5:e minut medan sidan är öppen.
+setInterval(() => { if (!document.hidden) loadFresh(); }, 5 * 60 * 1000);
 
 // ---------- Installera (Android/Chrome; iPhone har inget sådant API) ----------
 const installBtn = document.getElementById("install");
