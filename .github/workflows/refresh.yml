@@ -2,7 +2,7 @@ name: Uppdatera loppdata
 
 # Var 5:e minut (GitHubs tätaste schema; körningar kan bli några minuter sena). Uppdaterar loppen och
 # skickar notiser via /api/refresh. Vercel Schedules (backend/vercel.json) kör en gång i timmen som reserv.
-# Körs bara när repot är publikt – i ett privat repo skulle det äta upp gratisminuterna.
+# Körs bara när repot är publikt (i ett privat repo skulle det äta upp gratisminuterna).
 on:
   schedule:
     - cron: "*/5 * * * *"
