@@ -71,6 +71,41 @@ describe("parseFisSplits", () => {
     ]);
   });
 
+  it("heat mass start (Davos, recorded during heat 1): only heat 1 is ranked, later heats not started", () => {
+    const m = parseFisSplits(fixture("fis-live-heat-mass-start-heat1.xml"))!;
+    expect(m.heat).toBe(1);
+    expect(m.punkt).toBe("3,1 km");
+    expect(m.topp.map((r) => [r.plac, r.namn, r.tid, r.heat])).toEqual([
+      [1, "Giovanni Ticco", "6:52.4", 1],
+      [2, "Andreas Fjorden Ree", "+0.5", 1],
+      [3, "Davide Graz", "+1.0", 1],
+    ]);
+    expect(m.svenskar[0]).toMatchObject({ namn: "Anton Grahn", heat: 1, plac: 11, tid: "+5.6", punkt: "3,1 km" });
+    expect(m.svenskar.slice(1).every((s) => s.tid === null && s.heat! > 1)).toBe(true);
+    expect(m.svenskar.slice(1).map((s) => s.heat)).toEqual([2, 3, 4, 4, 4]);
+  });
+
+  it("heat mass start: the latest started heat leads; earlier heats keep their own placings", () => {
+    const start = (bib: number, t: string) => [bib, null, bib, null, t];
+    const m = parseFisSplits(`<lt>${php({
+      racedef: [["inter", 1, 0.9], ["finish", 99, 5.3]],
+      racers: {
+        1: racer(1, "A", "Anders", "NOR"), 2: racer(2, "GRAHN", "Anton", "SWE"),
+        3: racer(3, "B", "Bo", "FIN"), 4: racer(4, "POROMAA", "William", "SWE"),
+        5: racer(5, "C", "Cid", "ITA"),
+      },
+      startlist: [start(1, "11:00:00"), start(2, "11:00:00"), start(3, "11:16:00"), start(4, "11:16:00"), start(5, "11:32:00")],
+      // Heat 1 i mål; heat 2 vid 0,9 km (tider från heatets start); heat 3 inte startat.
+      result: { 1: [140000, 700000], 2: [141000, 702000], 3: [150000], 4: [149000] },
+    })}</lt>`)!;
+    expect(m).toMatchObject({ heat: 2, punkt: "0,9 km" });
+    expect(m.topp.map((r) => [r.plac, r.namn, r.tid])).toEqual([[1, "William Poromå", "2:29.0"], [2, "Bo B", "+1.0"]]);
+    expect(m.svenskar).toEqual([
+      { plac: 1, namn: "William Poromå", nation: "SWE", tid: "2:29.0", punkt: "0,9 km", heat: 2 },
+      { plac: 2, namn: "Anton Grahn", nation: "SWE", tid: "+2.0", punkt: "mål", heat: 1 },
+    ]);
+  });
+
   it("nothing passed yet, or garbage, gives null", () => {
     expect(parseFisSplits(`<lt>${php({ racedef: [["inter", 1, 0.8]], racers: { 1: racer(1, "A", "B", "SWE") }, result: {} })}</lt>`)).toBeNull();
     expect(parseFisSplits("<html>404</html>")).toBeNull();

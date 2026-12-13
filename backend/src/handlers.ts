@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Race, RacesPayload } from "./model.js";
 import { parseFisLive, parseIbuLive, type LiveResult } from "./live.js";
-import { freshResultsUrl, resultsUrl } from "./ibu/api.js";
+import { competitionsUrl, freshResultsUrl, resultsUrl } from "./ibu/api.js";
+import { ibuSnapshotLive, parseIbuSplits } from "./ibu/splits.js";
 import { parseSprintLive, sprintDataUrl } from "./fis/sprintlive.js";
 import { parseFisSplits } from "./fis/splits.js";
 import { addSub, isValidSubscription, removeSub, type Subscription } from "./push.js";
@@ -102,6 +103,8 @@ export interface LiveDeps {
   fetch: (url: string) => Promise<string>;
   /** IBU:s färska källa (www + nyckel); saknas eller fallerar den används bw via fetch. */
   fetchFresh?: (url: string) => Promise<string>;
+  /** IBU:s live-websocket: första ögonblicksbilden (JSON) för competitionCode + RSC. */
+  ibuLive?: (competition: string, rsc: string) => Promise<string>;
   now?: () => number;
 }
 
@@ -109,6 +112,7 @@ export interface LiveDeps {
 export async function liveFor(
   race: Race, fetch: (url: string) => Promise<string>, now = Date.now(),
   fetchFresh?: (url: string) => Promise<string>,
+  ibuLive?: LiveDeps["ibuLive"],
 ): Promise<LiveResult> {
   if (race.sport !== "skidskytte") {
     const started = Date.parse(race.start) <= now;
@@ -118,10 +122,31 @@ export async function liveFor(
     return res.status === "klart" ? res : withSplits(res, fetch);
   }
   const raceId = race.id.replace(/^ibu-/, "");
+  let res: LiveResult | null = null;
   if (fetchFresh) {
-    try { return parseIbuLive(await fetchFresh(freshResultsUrl(raceId))); } catch { /* fall tillbaka på bw */ }
+    try { res = parseIbuLive(await fetchFresh(freshResultsUrl(raceId))); } catch { /* fall tillbaka på bw */ }
   }
-  return parseIbuLive(await fetch(resultsUrl(raceId)));
+  res ??= parseIbuLive(await fetch(resultsUrl(raceId)));
+  if (!ibuLive || res.status === "klart" || Date.parse(race.start) > now) return res;
+  return withIbuSplits(res, raceId, fetch, ibuLive);
+}
+
+/** Pågående skidskyttelopp: läget vid senaste punkten (med skytte) ur IBU:s live-websocket. */
+async function withIbuSplits(
+  res: LiveResult, raceId: string, fetch: (url: string) => Promise<string>,
+  ibuLive: NonNullable<LiveDeps["ibuLive"]>,
+): Promise<LiveResult> {
+  try {
+    const eventId = raceId.slice(0, -4); // BT2627SWRLCP03SWMS → BT2627SWRLCP03
+    const comps = JSON.parse(await fetch(competitionsUrl(eventId))) as { RaceId: string; RSC?: string }[];
+    const rsc = comps.find((c) => c.RaceId === raceId)?.RSC;
+    if (!rsc) return res;
+    const snap = await ibuLive(eventId, rsc);
+    const mellantid = parseIbuSplits(snap);
+    return mellantid && ibuSnapshotLive(snap) ? { ...res, status: "live", mellantid } : res;
+  } catch {
+    return res;
+  }
 }
 
 /** Pågående längdlopp: läget vid senaste mellantiden ur FIS livetiming. Misslyckas det visas resten ändå. */
@@ -155,7 +180,7 @@ export async function handleLive(req: Request, deps: LiveDeps): Promise<Response
   const race = (await deps.readPayload())?.races.find((r) => r.id === id);
   if (!race) return json({ fel: "okänt lopp" }, 404);
   try {
-    const result = await liveFor(race, deps.fetch, (deps.now ?? Date.now)(), deps.fetchFresh);
+    const result = await liveFor(race, deps.fetch, (deps.now ?? Date.now)(), deps.fetchFresh, deps.ibuLive);
     // Kort cache under loppet, längre när det är klart.
     const maxAge = result.status === "klart" ? 300 : 15;
     return json(result, 200, { "Cache-Control": `s-maxage=${maxAge}, stale-while-revalidate=${maxAge}` });

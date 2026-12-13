@@ -300,10 +300,13 @@ function omgangarHtml(om, klart) {
 function mellantidHtml(m) {
   const row = (x) => `<li class="${x.nation === "SWE" ? "swe" : ""}"><span class="p">${x.plac ?? "–"}</span>` +
     `<span class="n">${x.nation === "SWE" ? "🇸🇪 " : ""}${esc(x.namn)}` +
-    `${x.punkt && x.punkt !== m.punkt ? ` <small>vid ${esc(x.punkt)}</small>` : ""}</span>` +
-    `<span class="t">${esc(x.tid ?? "ej passerat")}</span></li>`;
-  const sv = m.svenskar.filter((s) => !m.topp.some((t) => t.namn === s.namn && s.punkt === m.punkt));
-  return `<div class="hh">Vid ${esc(m.punkt)}</div><ol>${[...m.topp, ...sv].map(row).join("")}</ol>`;
+    `${x.heat && x.heat !== m.heat ? ` <small>heat ${x.heat}${x.punkt ? `, ${esc(x.punkt)}` : ""}</small>`
+      : x.punkt && x.punkt !== m.punkt ? ` <small>vid ${esc(x.punkt)}</small>` : ""}</span>` +
+    `<span class="t">${esc(x.tid ?? (x.heat && m.heat && x.heat > m.heat ? "ej startat" : "ej passerat"))}` +
+    `${x.skytte ? ` (${esc(x.skytte)})` : ""}</span></li>`;
+  const sv = m.svenskar.filter((s) => !m.topp.some((t) => t.namn === s.namn && s.punkt === m.punkt && s.heat === m.heat));
+  const head = m.heat ? `Heat ${m.heat} · vid ${esc(m.punkt)}` : `Vid ${esc(m.punkt)}`;
+  return `<div class="hh">${head}</div><ol>${[...m.topp, ...sv].map(row).join("")}</ol>`;
 }
 
 function resultHtml(res, vc) {

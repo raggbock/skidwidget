@@ -2,6 +2,8 @@
 //   racedef[i]     – [typ, nr, km]; typ "inter" eller "finish" ("bonuspoint" = bonuspoäng, hoppas över)
 //   result[bib][i] – åkarens tid i ms vid punkt i (tid sedan start, även i intervallstart)
 //   racers[bib]    – [fiskod, nummerlapp, EFTERNAMN, Förnamn, nation, färg, –, status, …]
+//   startlist[i]   – [nummerlapp, –, –, –, starttid "11:16:00", …]; i heat-masstart (Davos) har varje
+//                    kvalheat en egen starttid, och tiderna räknas från heatets start. Heaten rankas var för sig.
 import { formatName } from "./startlist.js";
 import { fmtTime, unserializePhp } from "./sprintlive.js";
 
@@ -13,11 +15,17 @@ export interface SplitRow {
   tid: string | null;
   /** Punkten raden gäller ("4,1 km", "mål"); svenskar längre bak kan ligga på en tidigare punkt. */
   punkt: string | null;
+  /** Kvalheat (1, 2, …) i heat-masstart; saknas i vanliga lopp. */
+  heat?: number;
+  /** Skidskytte: bom per skjutning hittills, "0+1". */
+  skytte?: string;
 }
 
 export interface Mellantid {
   /** Senaste punkten täten passerat. */
   punkt: string;
+  /** Pågående (senast startade) kvalheat i heat-masstart. */
+  heat?: number;
   topp: SplitRow[];
   svenskar: SplitRow[];
 }
@@ -55,10 +63,28 @@ export function parseFisSplits(xml: string): Mellantid | null {
     const v = obj(result[bib])[String(idx)];
     return typeof v === "number" && v >= 1000 ? v : null; // små tal är bonuspoäng o.d.
   };
-  const passed = points.map((p) =>
-    bibs.map((bib) => ({ bib, ms: time(bib, p.idx) }))
+  // Heat: åkarna grupperade efter starttid i startlistan (bara om det finns fler än en).
+  const startOf = new Map<string, string>();
+  for (const s of Object.values(obj(data.startlist))) {
+    const e = obj(s);
+    if (e[0] != null && typeof e[4] === "string") startOf.set(String(e[0]), e[4]);
+  }
+  const times = [...new Set(startOf.values())].sort();
+  const heatOf = (bib: string) => (times.length > 1 ? times.indexOf(startOf.get(bib) ?? "") + 1 || undefined : undefined);
+  const passedIn = (heat: number | undefined) => points.map((p) =>
+    bibs.filter((bib) => heatOf(bib) === heat).map((bib) => ({ bib, ms: time(bib, p.idx) }))
       .filter((x): x is { bib: string; ms: number } => x.ms !== null)
       .sort((a, b) => a.ms - b.ms));
+  const groups = new Map<number | undefined, ReturnType<typeof passedIn>>();
+  const group = (heat: number | undefined) => {
+    if (!groups.has(heat)) groups.set(heat, passedIn(heat));
+    return groups.get(heat)!;
+  };
+  // Pågående heat = det senast startade som någon passerat en punkt i.
+  const heats = times.length > 1 ? times.map((_, i) => i + 1) : [undefined];
+  const current = [...heats].reverse().find((h) => group(h).some((list) => list.length > 0));
+  if (current === undefined && times.length > 1) return null;
+  const passed = group(current);
   const latest = lastIndex(passed, (list) => list.length > 0);
   if (latest < 0) return null;
 
@@ -71,22 +97,29 @@ export function parseFisSplits(xml: string): Mellantid | null {
     };
   };
   const row = (bib: string, p: number): SplitRow => {
-    const list = passed[p];
+    const heat = heatOf(bib);
+    const list = group(heat)[p];
     const i = list.findIndex((x) => x.bib === bib);
     const leader = list[0].ms;
     const { namn, nation } = info(bib);
     // Delad placering vid samma tid.
     const plac = list.findIndex((x) => x.ms === list[i].ms) + 1;
-    return { plac, namn, nation, tid: i === 0 || list[i].ms === leader ? fmtTime(list[i].ms) : `+${fmtTime(list[i].ms - leader)}`, punkt: points[p].label };
+    const tid = i === 0 || list[i].ms === leader ? fmtTime(list[i].ms) : `+${fmtTime(list[i].ms - leader)}`;
+    return { plac, namn, nation, tid, punkt: points[p].label, ...(heat ? { heat } : {}) };
   };
 
   const topp = passed[latest].slice(0, TOP).map((x) => row(x.bib, latest));
   // Svenskarna: längst fram i loppet först (senare punkt), sedan placering.
   const svenskar = bibs.filter((b) => info(b).nation === "SWE").map((bib) => {
     const { namn, nation, status } = info(bib);
-    if (OUT.test(status)) return { p: -2, r: { plac: null, namn, nation, tid: status.toUpperCase(), punkt: null } };
-    const p = lastIndex(passed, (list) => list.some((x) => x.bib === bib));
-    return { p, r: p < 0 ? { plac: null, namn, nation, tid: null, punkt: null } : row(bib, p) };
-  }).sort((a, b) => b.p - a.p || (a.r.plac ?? Infinity) - (b.r.plac ?? Infinity)).map((x) => x.r as SplitRow);
-  return { punkt: points[latest].label, topp, svenskar };
+    const heat = heatOf(bib);
+    const h = heat ? { heat } : {};
+    if (OUT.test(status)) return { k: -2, r: { plac: null, namn, nation, tid: status.toUpperCase(), punkt: null, ...h } };
+    const p = lastIndex(group(heat), (list) => list.some((x) => x.bib === bib));
+    // Ordning: pågående heat först, sedan avslutade heat, sist de som inte startat.
+    const k = p < 0 ? -1 : (heat === current ? 1000 : 0) + p;
+    return { k, r: p < 0 ? { plac: null, namn, nation, tid: null, punkt: null, ...h } : row(bib, p) };
+  }).sort((a, b) => b.k - a.k || (a.r.heat ?? 0) - (b.r.heat ?? 0) || (a.r.plac ?? Infinity) - (b.r.plac ?? Infinity))
+    .map((x) => x.r as SplitRow);
+  return { punkt: points[latest].label, ...(current ? { heat: current } : {}), topp, svenskar };
 }
