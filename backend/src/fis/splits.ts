@@ -3,7 +3,8 @@
 //   result[bib][i] – åkarens tid i ms vid punkt i (tid sedan start, även i intervallstart)
 //   racers[bib]    – [fiskod, nummerlapp, EFTERNAMN, Förnamn, nation, färg, –, status, …]
 //   startlist[i]   – [nummerlapp, –, –, –, starttid "11:16:00", …]; i heat-masstart (Davos) har varje
-//                    kvalheat en egen starttid, och tiderna räknas från heatets start. Heaten rankas var för sig.
+//                    heat en egen starttid, och tiderna räknas från heatets start. Mellantiderna rankas inom
+//                    heatet, men i mål räknas alla heat ihop (det är tävlingens resultat).
 import { formatName } from "./startlist.js";
 import { fmtTime, unserializePhp } from "./sprintlive.js";
 
@@ -71,12 +72,12 @@ export function parseFisSplits(xml: string): Mellantid | null {
   }
   const times = [...new Set(startOf.values())].sort();
   const heatOf = (bib: string) => (times.length > 1 ? times.indexOf(startOf.get(bib) ?? "") + 1 || undefined : undefined);
-  const passedIn = (heat: number | undefined) => points.map((p) =>
-    bibs.filter((bib) => heatOf(bib) === heat).map((bib) => ({ bib, ms: time(bib, p.idx) }))
+  const passedIn = (heat: number | undefined | "alla") => points.map((p) =>
+    bibs.filter((bib) => heat === "alla" || heatOf(bib) === heat).map((bib) => ({ bib, ms: time(bib, p.idx) }))
       .filter((x): x is { bib: string; ms: number } => x.ms !== null)
       .sort((a, b) => a.ms - b.ms));
-  const groups = new Map<number | undefined, ReturnType<typeof passedIn>>();
-  const group = (heat: number | undefined) => {
+  const groups = new Map<number | undefined | "alla", ReturnType<typeof passedIn>>();
+  const group = (heat: number | undefined | "alla") => {
     if (!groups.has(heat)) groups.set(heat, passedIn(heat));
     return groups.get(heat)!;
   };
@@ -98,7 +99,8 @@ export function parseFisSplits(xml: string): Mellantid | null {
   };
   const row = (bib: string, p: number): SplitRow => {
     const heat = heatOf(bib);
-    const list = group(heat)[p];
+    const finish = points[p].label === "mål";
+    const list = group(heat && finish ? "alla" : heat)[p];
     const i = list.findIndex((x) => x.bib === bib);
     const leader = list[0].ms;
     const { namn, nation } = info(bib);

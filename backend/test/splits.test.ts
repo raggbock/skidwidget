@@ -85,7 +85,7 @@ describe("parseFisSplits", () => {
     expect(m.svenskar.slice(1).map((s) => s.heat)).toEqual([2, 3, 4, 4, 4]);
   });
 
-  it("heat mass start: the latest started heat leads; earlier heats keep their own placings", () => {
+  it("heat mass start: the latest started heat leads; at the finish all heats are ranked together", () => {
     const start = (bib: number, t: string) => [bib, null, bib, null, t];
     const m = parseFisSplits(`<lt>${php({
       racedef: [["inter", 1, 0.9], ["finish", 99, 5.3]],
@@ -103,6 +103,17 @@ describe("parseFisSplits", () => {
     expect(m.svenskar).toEqual([
       { plac: 1, namn: "William Poromå", nation: "SWE", tid: "2:29.0", punkt: "0,9 km", heat: 2 },
       { plac: 2, namn: "Anton Grahn", nation: "SWE", tid: "+2.0", punkt: "mål", heat: 1 },
+    ]);
+    // Heat 2 i mål snabbare än heat 1: Poromaa leder totalt, Grahn blir 3:a.
+    const done = parseFisSplits(`<lt>${php({
+      racedef: [["inter", 1, 0.9], ["finish", 99, 5.3]],
+      racers: { 1: racer(1, "A", "Anders", "NOR"), 2: racer(2, "GRAHN", "Anton", "SWE"), 3: racer(3, "B", "Bo", "FIN"), 4: racer(4, "POROMAA", "William", "SWE") },
+      startlist: [start(1, "11:00:00"), start(2, "11:00:00"), start(3, "11:16:00"), start(4, "11:16:00")],
+      result: { 1: [140000, 700000], 2: [141000, 702000], 3: [150000, 701000], 4: [149000, 690000] },
+    })}</lt>`)!;
+    expect(done.topp.map((r) => [r.plac, r.namn, r.tid])).toEqual([[1, "William Poromå", "11:30.0"], [3, "Bo B", "+11.0"]]);
+    expect(done.svenskar.map((r) => [r.namn, r.plac, r.tid, r.heat])).toEqual([
+      ["William Poromå", 1, "11:30.0", 2], ["Anton Grahn", 4, "+12.0", 1],
     ]);
   });
 
